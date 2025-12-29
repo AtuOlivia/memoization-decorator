@@ -1,0 +1,14 @@
+# Requirements for Problem Set 4
+# Python 3.13.5
+
+# Core numerical computing
+numpy==2.1.3
+scipy==1.15.3
+
+# Visualization
+matplotlib==3.10.0
+
+# Extra Credit: JAX for high-performance computing
+# JAX is only needed for Problem 3(d) - Extra Credit
+jax==0.7.2
+jaxlib==0.7.2

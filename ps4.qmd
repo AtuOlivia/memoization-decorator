@@ -1,0 +1,622 @@
+---
+title: "Problem Set 4"
+author: "Tong An"
+engine: knitr
+format: 
+  pdf:
+    documentclass: article
+    geometry: margin=0.8in
+    fontsize: 9pt
+    linestretch: 1.1
+    include-in-header: |
+      \usepackage{booktabs}
+      \usepackage{longtable}
+      \usepackage{array}
+      \usepackage{float}
+      \usepackage{parskip}
+      \setlength{\parskip}{6pt plus 2pt minus 1pt}
+---
+
+```{r setup, include=FALSE}
+library(reticulate)
+use_python("/opt/anaconda3/bin/python", required = TRUE)
+```
+
+# Problem 1 - Memoization Decorator
+
+## Decorator Implementation
+
+```{python}
+from math import lgamma
+import time
+
+def memoize(func):
+    """
+    A decorator that implements memoization for functions with one or two arguments.
+    Caches results based on input arguments to avoid redundant calculations.
+    """
+    cache = {}
+    
+    def wrapper(*args):
+        # Check if we've already calculated this
+        if args in cache:
+            return cache[args]
+        
+        # If not, calculate and store it
+        result = func(*args)
+        cache[args] = result
+        return result
+    
+    return wrapper
+```
+
+## Do we need `nonlocal`?
+
+No, we don't need `nonlocal` in this case.
+
+The `cache` dictionary is defined in the outer function and we're just adding items to it (`cache[args] = result`). We can modify the contents of a dictionary without using `nonlocal`.
+
+We would only need `nonlocal` if we tried to reassign the whole variable (like `cache = {}`). But since we're just changing what's inside the dictionary, Python can access it fine without `nonlocal`.
+
+## Test Cases
+
+### Test 1: Log-gamma function (one argument)
+
+```{python}
+@memoize
+def log_gamma_memo(x):
+    return lgamma(x)
+
+def log_gamma_normal(x):
+    return lgamma(x)
+
+# Test the memoized log-gamma function
+log_gamma_memo(5)
+log_gamma_memo(10)
+log_gamma_memo(5)  # This should be cached
+```
+
+### Test 2: Multiplication function (two arguments)
+
+```{python}
+@memoize
+def multiply_memo(a, b):
+    return a * b
+
+def multiply_normal(a, b):
+    return a * b
+
+print("\nTesting multiplication:")
+# Test the memoized multiply function
+multiply_memo(3, 4)
+multiply_memo(5, 6)
+multiply_memo(3, 4)  # This should be cached
+```
+
+## Performance Comparison
+
+```{python}
+import timeit
+
+n_iterations = 100000
+
+# Test log-gamma performance
+time_memo = timeit.timeit(
+    lambda: log_gamma_memo(5),
+    number=n_iterations
+)
+
+time_no_memo = timeit.timeit(
+    lambda: log_gamma_normal(5),
+    number=n_iterations
+)
+
+print(f"With memoization:    {time_memo:.6f} seconds")
+print(f"Without memoization: {time_no_memo:.6f} seconds")
+print(f"Speedup: {time_no_memo/time_memo:.2f}x\n")
+
+# Test multiplication performance
+time_memo_mult = timeit.timeit(
+    lambda: multiply_memo(3, 4),
+    number=n_iterations
+)
+
+time_no_memo_mult = timeit.timeit(
+    lambda: multiply_normal(3, 4),
+    number=n_iterations
+)
+
+print(f"Multiplication with memoization:    {time_memo_mult:.6f} seconds")
+print(f"Multiplication without memoization: {time_no_memo_mult:.6f} seconds")
+print(f"Speedup: {time_no_memo_mult/time_memo_mult:.2f}x")
+```
+
+## Analysis
+
+Based on the timing results:
+
+- **Log-gamma function**: This is a more expensive computation, so memoization provides a noticeable speedup when the same input is used repeatedly. The time saved by avoiding recalculation outweighs the overhead of dictionary lookup.
+
+- **Multiplication function**: This is a very simple operation. For such cheap calculations, the overhead of checking the cache and storing results can actually be slower than just doing the multiplication directly.
+
+**Conclusion**: Memoization works best for expensive computations that get called repeatedly with the same arguments. For simple operations like multiplication, the caching overhead can be slower than just doing the calculation.
+
+# Problem 2 
+
+## (a) 
+
+```{python}
+import sys
+
+# Create the two lists
+a = ['abc', 'xyz', 'def', 'ghi']
+b = ['abc'] * 4
+
+# Check if 'abc' is reused between lists
+print("Checking if 'abc' is stored at the same memory location:\n")
+
+# Get the memory address of 'abc' in list a
+print(f"ID of 'abc' in list a: {id(a[0])}")
+
+# Get the memory addresses of all 'abc' strings in list b
+print(f"ID of 'abc' in list b[0]: {id(b[0])}")
+print(f"ID of 'abc' in list b[1]: {id(b[1])}")
+print(f"ID of 'abc' in list b[2]: {id(b[2])}")
+print(f"ID of 'abc' in list b[3]: {id(b[3])}")
+
+# Check if they're the same
+print(f"Same object: {id(a[0]) == id(b[0])}")
+```
+
+**Explanation**: Python uses string interning for small strings. All instances of `'abc'` point to the same memory location, both within list `b` and between lists `a` and `b`. This means the string `'abc'` is stored only once in memory, and all references point to that single object.
+
+## (b) 
+
+### (i)
+
+```{python}
+# Test how much memory strings use
+print("String memory usage:")
+
+# Test different string lengths
+strings = ['', 'a', 'ab', 'abc', 'abcd', 'abcde', 'abcdefghij']
+
+for s in strings:
+    print(f"String '{s}' (length {len(s)}): {sys.getsizeof(s)} bytes")
+
+# Calculate the pattern
+print("\nPattern: Base overhead + bytes per character")
+empty_size = sys.getsizeof('')
+one_char_size = sys.getsizeof('a')
+per_char = one_char_size - empty_size
+print(f"Empty string overhead: {empty_size} bytes")
+print(f"Per character: {per_char} byte(s)")
+```
+
+### (ii) 
+
+```{python}
+# Test list object overhead
+print("\nList metadata (empty list):")
+
+empty_list = []
+print(f"Empty list size: {sys.getsizeof(empty_list)} bytes")
+```
+
+### (iii) 
+
+```{python}
+# Test how list size grows with number of elements
+print("\nList size growth:")
+
+# Create lists of different sizes
+for n in [0, 1, 2, 3, 4, 5, 10, 20, 50, 100]:
+    lst = ['x'] * n
+    size = sys.getsizeof(lst)
+    print(f"List with {n:3d} elements: {size:4d} bytes")
+
+# Calculate per-element overhead
+list_1 = ['x']
+list_2 = ['x', 'x']
+per_element = sys.getsizeof(list_2) - sys.getsizeof(list_1)
+print(f"\nPer element reference: ~{per_element} bytes")
+```
+
+**Summary of findings**:
+
+- **(i) String memory**: Strings have a base overhead (typically 49 bytes on 64-bit systems) plus 1 byte per character. The size grows linearly with string length.
+
+- **(ii) List metadata**: An empty list has a fixed overhead (typically 56 bytes on 64-bit systems) for the list object itself.
+
+- **(iii) List element references**: Each element in a list adds a reference (typically 8 bytes per reference on 64-bit systems). Note that Python may over-allocate capacity for efficiency, so the size doesn't always grow perfectly linearly.
+
+# Problem 3 
+
+## (a) 
+
+The naive implementation is: `np.sum(np.diag(X@Y))`
+
+Let's break down what happens:
+
+1. **`X@Y`**: Matrix multiplication of two $n \times n$ matrices
+   - Each element of the result requires $n$ multiplications
+   - There are $n^2$ elements in the result
+   - Total: $n^2 \times n = n^3$ multiplications
+   - **Complexity: $O(n^3)$**
+
+2. **`np.diag(X@Y)`**: Extract diagonal (just $n$ elements)
+   - **Complexity: $O(n)$**
+
+3. **`np.sum(...)`**: Sum $n$ elements
+   - **Complexity: $O(n)$**
+
+**Total complexity: $O(n^3)$**
+
+**Why is this inefficient?**
+
+The trace only needs the diagonal elements $A_{ii} = \sum_{k=1}^{n} X_{ik} Y_{ki}$. But the naive implementation computes the entire $n \times n$ matrix $A = XY$, wasting computation on $n^2 - n$ elements we don't need. We're doing $O(n^3)$ work when we only need $O(n^2)$ work.
+
+## (b) 
+
+**Key insight**: The trace of $XY$ equals the sum of element-wise products of $X$ and $Y^T$:
+
+$$\text{trace}(XY) = \sum_{i=1}^{n} \sum_{k=1}^{n} X_{ik} Y_{ki} = \sum_{i=1}^{n} \sum_{k=1}^{n} X_{ik} (Y^T)_{ik}$$
+
+This is just the sum of the element-wise product $X \odot Y^T$.
+
+```{python}
+import numpy as np
+
+def trace_naive(X, Y):
+    """Naive implementation: O(n^3)"""
+    return np.sum(np.diag(X @ Y))
+
+def trace_efficient(X, Y):
+    """Efficient implementation: O(n^2)"""
+    return np.sum(X * Y.T)
+
+# Test with small matrices
+n = 3
+X = np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
+Y = np.array([[9, 8, 7], [6, 5, 4], [3, 2, 1]])
+
+print(f"Naive result: {trace_naive(X, Y)}")
+print(f"Efficient result: {trace_efficient(X, Y)}")
+print(f"Results match: {trace_naive(X, Y) == trace_efficient(X, Y)}")
+```
+
+**Computational complexity of the efficient solution:**
+
+1. **`Y.T`**: Transpose - $O(n^2)$ (though often just a view, no actual computation)
+2. **`X * Y.T`**: Element-wise multiplication - $n^2$ multiplications - $O(n^2)$
+3. **`np.sum(...)`**: Sum all $n^2$ elements - $O(n^2)$
+
+**Total complexity: $O(n^2)$**
+
+This is much better than $O(n^3)$ for the naive implementation.
+
+## (c) 
+
+```{python}
+import matplotlib.pyplot as plt
+import time
+
+# Test different matrix sizes
+sizes = [10, 20, 50, 100, 200, 500, 1000]
+times_naive = []
+times_efficient = []
+
+for n in sizes:
+    X = np.random.randn(n, n)
+    Y = np.random.randn(n, n)
+    
+    # Time naive implementation
+    start = time.time()
+    _ = trace_naive(X, Y)
+    times_naive.append(time.time() - start)
+    
+    # Time efficient implementation
+    start = time.time()
+    _ = trace_efficient(X, Y)
+    times_efficient.append(time.time() - start)
+    
+    print(f"n={n}: Naive={times_naive[-1]:.6f}s, Efficient={times_efficient[-1]:.6f}s")
+
+# Create plot
+plt.figure(figsize=(10, 6))
+plt.plot(sizes, times_naive, 'o-', label='Naive O(n³)', linewidth=2)
+plt.plot(sizes, times_efficient, 's-', label='Efficient O(n²)', linewidth=2)
+plt.xlabel('Matrix size (n)', fontsize=12)
+plt.ylabel('Time (seconds)', fontsize=12)
+plt.title('Performance Comparison: Trace Computation', fontsize=14)
+plt.legend(fontsize=11)
+plt.grid(True, alpha=0.3)
+plt.tight_layout()
+plt.show()
+
+# Calculate speedup
+print(f"Speedup at n=1000: {times_naive[-1]/times_efficient[-1]:.1f}x")
+```
+
+The plot clearly shows that the naive implementation grows much faster (cubic) compared to the efficient implementation (quadratic). For large matrices, the efficient version is significantly faster.
+
+## (d) 
+
+```{python}
+try:
+    import jax
+    import jax.numpy as jnp
+    from jax import jit
+    
+    # Jax implementation without jit
+    def trace_jax(X, Y):
+        """Jax implementation without JIT"""
+        return jnp.sum(X * Y.T)
+    
+    # Jax implementation with jit
+    @jit
+    def trace_jax_jit(X, Y):
+        """Jax implementation with JIT compilation"""
+        return jnp.sum(X * Y.T)
+    
+    # Test different sizes
+    sizes_jax = [10, 50, 100, 200, 500, 1000, 2000]
+    times_numpy = []
+    times_jax = []
+    times_jax_jit = []
+    
+    print("Comparing NumPy vs Jax vs Jax+JIT:")
+    
+    for n in sizes_jax:
+        # Create NumPy arrays
+        X_np = np.random.randn(n, n)
+        Y_np = np.random.randn(n, n)
+        
+        # Convert to Jax arrays
+        X_jax = jnp.array(X_np)
+        Y_jax = jnp.array(Y_np)
+        
+        # Time NumPy version
+        start = time.time()
+        for _ in range(10):
+            _ = trace_efficient(X_np, Y_np)
+        times_numpy.append((time.time() - start) / 10)
+        
+        # Time Jax without JIT
+        start = time.time()
+        for _ in range(10):
+            _ = trace_jax(X_jax, Y_jax)
+        jax.block_until_ready(_)  # Wait for computation to finish
+        times_jax.append((time.time() - start) / 10)
+        
+        # Warm up JIT
+        _ = trace_jax_jit(X_jax, Y_jax)
+        jax.block_until_ready(_)
+        
+        # Time Jax with JIT
+        start = time.time()
+        for _ in range(10):
+            _ = trace_jax_jit(X_jax, Y_jax)
+        jax.block_until_ready(_)
+        times_jax_jit.append((time.time() - start) / 10)
+        
+        print(f"n={n:4d}: NumPy={times_numpy[-1]:.6f}s, "
+              f"Jax={times_jax[-1]:.6f}s, Jax+JIT={times_jax_jit[-1]:.6f}s")
+    
+    # Create comparison plot
+    plt.figure(figsize=(10, 6))
+    plt.plot(sizes_jax, times_numpy, 'o-', label='NumPy', linewidth=2)
+    plt.plot(sizes_jax, times_jax, 's-', label='Jax (no JIT)', linewidth=2)
+    plt.plot(sizes_jax, times_jax_jit, '^-', label='Jax (with JIT)', linewidth=2)
+    plt.xlabel('Matrix size (n)', fontsize=12)
+    plt.ylabel('Time (seconds)', fontsize=12)
+    plt.title('Performance: NumPy vs Jax vs Jax+JIT', fontsize=14)
+    plt.legend(fontsize=11)
+    plt.grid(True, alpha=0.3)
+    plt.tight_layout()
+    plt.show()
+    
+    # Calculate speedups
+    print(f"\nAt n=2000:")
+    print(f"Jax speedup over NumPy: {times_numpy[-1]/times_jax[-1]:.2f}x")
+    print(f"Jax+JIT speedup over NumPy: {times_numpy[-1]/times_jax_jit[-1]:.2f}x")
+    print(f"JIT improvement over non-JIT Jax: {times_jax[-1]/times_jax_jit[-1]:.2f}x")
+    
+except ImportError:
+    print("Jax not installed. To install: pip install jax jaxlib")
+    print("This is an extra credit problem, so it's optional.")
+```
+
+# Problem 4 - Overdispersed Binomial Log Likelihood
+
+## (a) Basic Version with Map/Apply
+
+```{python}
+import numpy as np
+from scipy.special import gammaln, logsumexp
+import time
+
+def log_f(k, n, p, phi):
+    """
+    Compute log f(k; n, p, phi) for the overdispersed binomial.
+    Working on log scale to avoid numerical overflow/underflow.
+    """
+    # Handle edge cases
+    if k == 0 or k == n:
+        # When k=0 or k=n, some terms become 0*log(0), treat as 0
+        if k == 0:
+            log_term1 = 0
+            log_term2 = n * np.log(n)
+        else:  # k == n
+            log_term1 = n * np.log(n)
+            log_term2 = 0
+    else:
+        log_term1 = k * np.log(k)
+        log_term2 = (n - k) * np.log(n - k)
+    
+    # Compute log f(k)
+    # log(n choose k) = log(n!) - log(k!) - log((n-k)!)
+    log_binom = gammaln(n + 1) - gammaln(k + 1) - gammaln(n - k + 1)
+    
+    # log of the main term
+    log_main = log_binom + log_term1 + log_term2 - n * np.log(n)
+    
+    # log of the phi term: phi * log(n^n / (k^k * (n-k)^(n-k)))
+    if k == 0 or k == n:
+        log_phi_term = 0
+    else:
+        log_phi_term = phi * (n * np.log(n) - log_term1 - log_term2)
+    
+    # log of p terms: k*phi*log(p) + (n-k)*phi*log(1-p)
+    log_p_term = k * phi * np.log(p) + (n - k) * phi * np.log(1 - p)
+    
+    return log_main + log_phi_term + log_p_term
+
+# Parameters
+n = 10000
+p = 0.3
+phi = 0.5
+
+# Version (a): Using map
+print("(a) Basic version with map:")
+start = time.time()
+
+# Compute log f(k) for all k from 0 to n using map
+k_values = range(n + 1)
+log_f_values = list(map(lambda k: log_f(k, n, p, phi), k_values))
+
+# Use logsumexp to compute log of the sum
+log_denominator = logsumexp(log_f_values)
+denominator = np.exp(log_denominator)
+
+time_map = time.time() - start
+
+print(f"Time: {time_map:.4f} seconds")
+print(f"Log denominator: {log_denominator:.6f}")
+print(f"Denominator: {denominator:.6e}")
+```
+
+## (b) Vectorized Version
+
+```{python}
+def log_f_vectorized(k, n, p, phi):
+    """
+    Vectorized version: compute log f(k) for all k at once.
+    """
+    k = np.asarray(k)
+    
+    # Handle k=0 and k=n cases
+    log_k = np.where(k > 0, k * np.log(k), 0)
+    log_n_minus_k = np.where(k < n, (n - k) * np.log(n - k), 0)
+    
+    # Log binomial coefficient
+    log_binom = gammaln(n + 1) - gammaln(k + 1) - gammaln(n - k + 1)
+    
+    # Main term
+    log_main = log_binom + log_k + log_n_minus_k - n * np.log(n)
+    
+    # Phi term
+    log_phi_term = np.where(
+        (k > 0) & (k < n),
+        phi * (n * np.log(n) - log_k - log_n_minus_k),
+        0
+    )
+    
+    # P term
+    log_p_term = k * phi * np.log(p) + (n - k) * phi * np.log(1 - p)
+    
+    return log_main + log_phi_term + log_p_term
+
+print("\n(b) Vectorized version:")
+start = time.time()
+
+# Compute for all k at once
+k_array = np.arange(n + 1)
+log_f_vec = log_f_vectorized(k_array, n, p, phi)
+log_denominator_vec = logsumexp(log_f_vec)
+denominator_vec = np.exp(log_denominator_vec)
+
+time_vec = time.time() - start
+
+print(f"Time: {time_vec:.4f} seconds")
+print(f"Log denominator: {log_denominator_vec:.6f}")
+print(f"Denominator: {denominator_vec:.6e}")
+print(f"\nSpeedup: {time_map/time_vec:.1f}x faster than map version")
+```
+
+## (c) Profiling and Optimization
+
+```{python}
+import cProfile
+import pstats
+from io import StringIO
+
+# Profile the vectorized version
+print("\n(c) Profiling the vectorized version:")
+
+profiler = cProfile.Profile()
+profiler.enable()
+
+# Run the vectorized version
+k_array = np.arange(n + 1)
+log_f_vec = log_f_vectorized(k_array, n, p, phi)
+log_denominator_vec = logsumexp(log_f_vec)
+
+profiler.disable()
+
+# Print profiling results
+s = StringIO()
+ps = pstats.Stats(profiler, stream=s).sort_stats('cumulative')
+ps.print_stats(10)
+print(s.getvalue())
+
+# Optimized version: precompute constants
+print("\nOptimized version (precompute constants):")
+
+def log_f_optimized(k, n, p, phi):
+    """
+    Optimized: precompute constants that don't depend on k.
+    """
+    k = np.asarray(k)
+    
+    # Precompute constants
+    log_n = np.log(n)
+    log_p = np.log(p)
+    log_1_minus_p = np.log(1 - p)
+    n_log_n = n * log_n
+    
+    # Handle k=0 and k=n cases
+    log_k = np.where(k > 0, k * np.log(k), 0)
+    log_n_minus_k = np.where(k < n, (n - k) * np.log(n - k), 0)
+    
+    # Log binomial coefficient
+    log_binom = gammaln(n + 1) - gammaln(k + 1) - gammaln(n - k + 1)
+    
+    # Main term
+    log_main = log_binom + log_k + log_n_minus_k - n_log_n
+    
+    # Phi term
+    log_phi_term = np.where(
+        (k > 0) & (k < n),
+        phi * (n_log_n - log_k - log_n_minus_k),
+        0
+    )
+    
+    # P term (using precomputed logs)
+    log_p_term = k * phi * log_p + (n - k) * phi * log_1_minus_p
+    
+    return log_main + log_phi_term + log_p_term
+
+start = time.time()
+k_array = np.arange(n + 1)
+log_f_opt = log_f_optimized(k_array, n, p, phi)
+log_denominator_opt = logsumexp(log_f_opt)
+time_opt = time.time() - start
+
+print(f"Time: {time_opt:.4f} seconds")
+print(f"Log denominator: {log_denominator_opt:.6f}")
+print(f"\nSpeedup over vectorized: {time_vec/time_opt:.1f}x")
+print(f"Speedup over map: {time_map/time_opt:.1f}x")
+```
+
+
